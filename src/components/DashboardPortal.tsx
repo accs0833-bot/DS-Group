@@ -8,7 +8,21 @@ import {
 import { usePMS } from '../context/PMSContext';
 import { Booking, Room, Staff, GoogleReview } from '../types';
 
-export default function DashboardPortal() {
+type DashboardTab = 'pms_setup' | 'group_hq' | 'overview' | 'checkin' | 'calendar' | 'kitchen' | 'laundry' | 'staff' | 'reviews';
+
+const hashByDashboardTab: Partial<Record<DashboardTab, string>> = {
+  staff: 'app-stafflist'
+};
+
+const dashboardTabByHash: Record<string, DashboardTab> = {
+  'app-stafflist': 'staff'
+};
+
+interface DashboardPortalProps {
+  initialTab?: DashboardTab;
+}
+
+export default function DashboardPortal({ initialTab }: DashboardPortalProps) {
   const { 
     currentHotel, hotels, setCurrentHotelByCode, addOnboardedHotel,
     roomTypes, rooms, bookings, foodOrders, laundryItems,
@@ -21,7 +35,7 @@ export default function DashboardPortal() {
   } = usePMS();
 
   // Sidebar Tabs
-  const [activeTab, setActiveTab] = useState<'pms_setup' | 'group_hq' | 'overview' | 'checkin' | 'calendar' | 'kitchen' | 'laundry' | 'staff' | 'reviews'>('pms_setup');
+  const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab || 'pms_setup');
 
   // Filter state for Bookings
   const [bookingFilter, setBookingFilter] = useState<'All' | 'Confirmed' | 'CheckedIn' | 'CheckedOut'>('All');
@@ -104,6 +118,33 @@ export default function DashboardPortal() {
     setSetupHotelGst(currentHotel.gstNumber);
     setEditableRoomTypes(roomTypes);
   }, [currentHotel, roomTypes]);
+
+  React.useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
+
+  React.useEffect(() => {
+    const handleHashChange = () => {
+      const nextTab = dashboardTabByHash[window.location.hash.replace('#', '')];
+      if (nextTab) {
+        setActiveTab(nextTab);
+      }
+    };
+
+    handleHashChange();
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const handleDashboardTabChange = (tab: DashboardTab) => {
+    setActiveTab(tab);
+    const nextHash = hashByDashboardTab[tab];
+    if (nextHash) {
+      window.history.replaceState(null, '', `#${nextHash}`);
+    }
+  };
 
   // Active Hotel bookings only
   const hotelBookings = bookings.filter(b => b.hotelCode === currentHotel.code);
@@ -261,7 +302,7 @@ export default function DashboardPortal() {
           <button
             key={item.id}
             type="button"
-            onClick={() => setActiveTab(item.id as any)}
+            onClick={() => handleDashboardTabChange(item.id as DashboardTab)}
             className={`w-full flex items-center justify-between p-3 rounded-xl font-semibold text-left transition ${
               activeTab === item.id 
                 ? 'bg-emerald-600 text-white shadow-md' 
