@@ -11,9 +11,38 @@ import DashboardPortal from './components/DashboardPortal';
 import WordPressHub from './components/WordPressHub';
 import { Globe, Layout, ShieldCheck, Database, Sliders, Smartphone, Languages } from 'lucide-react';
 
+type AppTab = 'marketing' | 'booking' | 'pms' | 'wordpress';
+
+const pmsHashRoutes: Record<string, 'staff'> = {
+  'app-stafflist': 'staff'
+};
+
+const getHashRoute = () => {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  return pmsHashRoutes[window.location.hash.replace('#', '')] || null;
+};
+
 function DashboardAppControl() {
-  const [currentTab, setCurrentTab] = useState<'marketing' | 'booking' | 'pms' | 'wordpress'>('marketing');
+  const [currentTab, setCurrentTab] = useState<AppTab>(() => (getHashRoute() ? 'pms' : 'marketing'));
+  const [initialDashboardTab, setInitialDashboardTab] = useState<'staff' | undefined>(() => getHashRoute() || undefined);
   const { language, setLanguage } = usePMS();
+
+  React.useEffect(() => {
+    const handleHashChange = () => {
+      const pmsTab = getHashRoute();
+      if (pmsTab) {
+        setInitialDashboardTab(pmsTab);
+        setCurrentTab('pms');
+      }
+    };
+
+    handleHashChange();
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col font-sans selection:bg-emerald-500 selection:text-white">
@@ -86,7 +115,7 @@ function DashboardAppControl() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setCurrentTab(tab.id as any)}
+                  onClick={() => setCurrentTab(tab.id as AppTab)}
                   className={`py-1.5 px-3 rounded-md font-semibold transition flex items-center gap-1.5 ${
                     currentTab === tab.id 
                       ? 'bg-emerald-600 text-white shadow-sm' 
@@ -138,7 +167,7 @@ function DashboardAppControl() {
           <BookingPortal />
         )}
         {currentTab === 'pms' && (
-          <DashboardPortal />
+          <DashboardPortal initialTab={initialDashboardTab} />
         )}
         {currentTab === 'wordpress' && (
           <WordPressHub />
